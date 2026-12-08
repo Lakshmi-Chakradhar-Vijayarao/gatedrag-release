@@ -18,6 +18,18 @@ _CITE_RE = re.compile(r"\[(\d+)\]")
 _SENT_RE = re.compile(r"(?<=[.!?])\s+")
 _STOP = frozenset("a an the is are was were be of to in on for and or it its this that with by as at".split())
 
+# Negation detection works on raw text to handle contractions ("doesn't", "can't", "won't")
+# that the word tokenizer would split into odd fragments.
+_NEG_RE = re.compile(
+    r"\b(not|no|never|nor|cannot|n't|can't|won't|isn't|aren't|doesn't|don't|"
+    r"haven't|hasn't|wasn't|weren't|wouldn't|shouldn't|couldn't|neither|without)\b",
+    re.I,
+)
+
+
+def _has_negation(text: str) -> bool:
+    return bool(_NEG_RE.search(text))
+
 
 @dataclass(frozen=True)
 class Verification:
@@ -46,11 +58,22 @@ def verify(answer: str, hits: list[Hit], mode: str = "lexical", min_claim_suppor
         return Verification(1.0, len(cl), (), False, cited)
     if not cl:
         return Verification(0.0, 0, (), False, cited)
-    passages = [set(tokenize(h.chunk.text)) for h in hits]
+    raw_passages = [h.chunk.text for h in hits]
+    passages = [set(tokenize(p)) for p in raw_passages]
     scores, unsupported = [], []
     for c in cl:
         words = set(tokenize(c)) - _STOP
-        best = max((len(words & p) / len(words) for p in passages), default=0.0)
+        if not words:
+            scores.append(0.0)
+            unsupported.append(c)
+            continue
+        overlaps = [len(words & p) / len(words) for p in passages]
+        best_idx = max(range(len(overlaps)), key=lambda i: overlaps[i])
+        best = overlaps[best_idx]
+        # Negation mismatch: claim says "X does NOT Y" but best passage says "X does Y" (or vice versa).
+        # Penalise heavily — the answer contradicts its source.
+        if _has_negation(c) != _has_negation(raw_passages[best_idx]):
+            best *= 0.35
         scores.append(best)
         if best < min_claim_support:
             unsupported.append(c)

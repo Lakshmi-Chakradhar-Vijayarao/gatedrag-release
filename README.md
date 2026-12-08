@@ -7,7 +7,30 @@
 > - **Headline:** a calibrated mean-drop threshold caught mid-sized quality drops more often than the gate, and the reason is traced. The gate alone caught releases that ship unsupported answers.
 > - **Not yet done:** an independent blind test, and leak results measured on the evaluator's side.
 
-## What it does
+## Standalone guardrail (v0.2.0)
+
+Add claim-level verification to your existing RAG pipeline in three lines — no server, no ingestion, no config:
+
+```python
+from gatedrag import verify
+
+result = verify(
+    answer="The rate limit is 100 requests per minute.",
+    passages=["Rate limits: 100 req/min for free tier", "Premium tier: 1000 req/min"],
+)
+# GuardResult(decision='ACCEPT', support=0.85, unsupported_claims=(), reason='1 claim(s) checked; mean support 0.85')
+
+if result.decision == "ABSTAIN":
+    return "I cannot answer that from the available documentation."
+```
+
+`ABSTAIN` when the answer is not supported by the passages — including when the answer contradicts the passages (negation mismatch). `ACCEPT` otherwise.
+
+```bash
+pip install gatedrag
+```
+
+## What it does (full service)
 
 **At runtime:**
 

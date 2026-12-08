@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gatedrag"
-version = "0.1.0"
-description = "A RAG service with a runtime accept/regenerate/abstain guardrail and a release gate whose own error rates are measured."
+version = "0.2.0"
+description = "Runtime guardrail and release gate for RAG pipelines: verify answer claims against passages, block regressions before deployment."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "Apache-2.0"}
